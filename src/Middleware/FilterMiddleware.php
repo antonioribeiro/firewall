@@ -1,41 +1,41 @@
 <?php
 
+declare(strict_types=1);
+
 namespace PragmaRX\Firewall\Middleware;
 
 use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 abstract class FilterMiddleware extends Middleware
 {
-    public function enabled()
+    protected function isEnabled(): bool
     {
-        return config('firewall.enabled');
+        return (bool) config('firewall.enabled', false);
     }
 
     /**
-     * Filter Request through whitelist.
-     *
-     * @param \Illuminate\Http\Request $request
-     * @param \Closure                 $next
-     *
-     * @return mixed
+     * Handle incoming request.
      */
-    public function handle($request, Closure $next)
+    public function handle(Request $request, Closure $next): Response
     {
-        if ($this->enabled()) {
-            $filterResponse = $this->filter();
+        if (! $this->isEnabled()) {
+            return $next($request);
+        }
 
-            if ($filterResponse != null) {
-                return $filterResponse;
-            }
+        $response = $this->filter($request);
+
+        if ($response instanceof Response) {
+            return $response;
         }
 
         return $next($request);
     }
 
     /**
-     * Filter.
-     *
-     * @return mixed
+     * Apply filter logic.
+     * Return Response to block request, or null to allow.
      */
-    abstract public function filter();
+    abstract protected function filter(Request $request): ?Response;
 }
